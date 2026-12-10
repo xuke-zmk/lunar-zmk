@@ -1,12 +1,7 @@
-# This file generates the GitHub Actions matrix
-#
-# 注意（这是原来就有的一个 bug）：原文件里 paw_left 写了两行 `snippet:`，
-# YAML 里同名键后者覆盖前者，所以 `studio-rpc-usb-uart` 其实**从来没有生效**，
-# Studio 走 USB 连不上。snippet 是空格分隔的列表，必须写成一行。
+# 实际屏幕 160x68（Sharp ls0xx），只编左半用于验证
 include:
   - board: nice_nano//zmk
-    shield: paw_left
+    shield: paw_left nice_view_gem
     snippet: studio-rpc-usb-uart nrf52840-nosd
-  - board: nice_nano//zmk
-    shield: paw_right
-    snippet: nrf52840-nosd
+    artifact-name: left-160x68
+    cmake-args: -DEXTRA_DTC_OVERLAY_FILE=/__w/lunar-zmk/lunar-zmk/config/diag/size-160x68.overlay

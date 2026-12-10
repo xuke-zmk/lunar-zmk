@@ -1,0 +1,6 @@
+/* 实际面板：160 x 68（Sharp ls0xx 协议）
+ * 之前按 nice!view 的 144x168 驱动，每行少 16 列 → 整幅图错位 → 竖条纹。 */
+&nice_view {
+    width = <160>;
+    height = <68>;
+};
