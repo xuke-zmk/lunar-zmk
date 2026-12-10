@@ -1,0 +1,5 @@
+/* 144 x 168（nice!view 标准尺寸） */
+&nice_view {
+    width = <144>;
+    height = <168>;
+};
