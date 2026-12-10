@@ -1,0 +1,6 @@
+/* 实际面板 160x68；Sharp 记忆液晶必须周期性翻转 VCOM */
+&nice_view {
+    width = <160>;
+    height = <68>;
+    serial-vcom-inversion;
+};
