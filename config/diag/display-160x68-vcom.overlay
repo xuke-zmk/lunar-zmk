@@ -1,0 +1,7 @@
+/* 实际面板 160x68；Sharp 记忆液晶需要周期性翻转 VCOM，
+ * 没有 EXTCOMIN 引脚时用 serial-vcom-inversion 让驱动在命令字节里翻转。 */
+&nice_view {
+    width = <160>;
+    height = <68>;
+    serial-vcom-inversion;
+};
