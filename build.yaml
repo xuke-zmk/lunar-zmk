@@ -1,17 +1,12 @@
-# 三个尺寸各编一版（只编左半，右半不用动）
+# 三个尺寸各编一版（只编左半）
 include:
   - board: nice_nano//zmk
     shield: paw_left nice_view_gem
     snippet: studio-rpc-usb-uart nrf52840-nosd
-    artifact-name: left-144x168
-    cmake-args: -DEXTRA_DTC_OVERLAY_FILE=config/diag/size-144x168.overlay
-  - board: nice_nano//zmk
-    shield: paw_left nice_view_gem
-    snippet: studio-rpc-usb-uart nrf52840-nosd
     artifact-name: left-144x72
-    cmake-args: -DEXTRA_DTC_OVERLAY_FILE=config/diag/size-144x72.overlay
+    cmake-args: -DEXTRA_DTC_OVERLAY_FILE=/__w/lunar-zmk/lunar-zmk/config/diag/size-144x72.overlay
   - board: nice_nano//zmk
     shield: paw_left nice_view_gem
     snippet: studio-rpc-usb-uart nrf52840-nosd
     artifact-name: left-128x128
-    cmake-args: -DEXTRA_DTC_OVERLAY_FILE=config/diag/size-128x128.overlay
+    cmake-args: -DEXTRA_DTC_OVERLAY_FILE=/__w/lunar-zmk/lunar-zmk/config/diag/size-128x128.overlay
