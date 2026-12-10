@@ -7,6 +7,18 @@
 #include "paw.dtsi"
 #include <dt-bindings/led/led.h>
 
+/* ---- DYA Studio: runtime input processor 的 include ---------------------
+ * 这三行必须放在 `#include "paw.dtsi"` **之后**（即上面那行之后），
+ * 不能挪到 paw.dtsi 顶部。因为 <input/processors/runtime-input-processor.dtsi>
+ * 会 -> <dt-bindings/zmk/keys.h> -> modifiers.h -> #define RC(keycode)（右 Ctrl），
+ * 而 paw.dtsi 里的矩阵表用的是 matrix_transform.h 的 RC(row, col)。
+ * 两个 RC 同名：先在 paw.dtsi 里把矩阵表展开完，之后 keys.h 再定义就没影响了。
+ * 放反了会直接报：macro "RC" passed 2 arguments, but takes just 1
+ */
+#include <dt-bindings/input/input-event-codes.h>
+#include <input/processors.dtsi>
+#include <input/processors/runtime-input-processor.dtsi>
+
 / { chosen {
 	zmk,underglow = &led_strip;
 };
@@ -128,8 +140,44 @@ lpm_view_spi: &spi3 {
     cs-gpios = <&gpio1 11 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;
 };
 
+/* ---- DYA Studio: 中央侧（本半）轨迹球的 processor -------------------------
+ * 左半自己的 PAW3222 走 trackball_listener 这条路径。
+ */
+&trackball_listener {
+	input-processors = <&mouse_runtime_input_processor>;
+};
+
+/* ---- DYA Studio: 右半轨迹球的 processor（经 split 转过来的事件）-----------
+ * 右半的传感器是 &pmw_split { device = <&trackball>; } 把**原始事件**
+ * 直接转发到中央侧的，绕过了 input-listener，所以只能挂在中央侧的
+ * pmw_listener 上。这里刻意用独立节点，避免两条事件流共用同一份
+ * scale / inertia 状态，也让 Studio 里两个轨迹球能分别调。
+ * processor-label 在 binding 里是 required，且建议 <= 8 字符（BLE 传输）。
+ */
+/ {
+	trackball_split_runtime_input_processor: trackball_split_runtime_input_processor {
+		compatible = "zmk,input-processor-runtime";
+		processor-label = "tsplit";
+		type = <INPUT_EV_REL>;
+		x-codes = <INPUT_REL_X>;
+		y-codes = <INPUT_REL_Y>;
+		scale-multiplier = <1>;
+		scale-divisor = <1>;
+		rotation-degrees = <0>;
+		track-remainders;
+
+		/* 和模块自带的默认节点保持一致，这样"用轨迹球临时换层"的行为一样 */
+		temp-layer-transparent-behavior = <&trans>;
+		temp-layer-kp-behavior = <&kp>;
+		temp-layer-keep-keycodes = <LEFT_CONTROL LEFT_SHIFT LEFT_ALT LEFT_GUI RIGHT_CONTROL RIGHT_SHIFT RIGHT_ALT RIGHT_GUI>;
+
+		#input-processor-cells = <0>;
+	};
+};
+
 &pmw_listener{
 	status = "okay";
+	input-processors = <&trackball_split_runtime_input_processor>;
 };
 
 
