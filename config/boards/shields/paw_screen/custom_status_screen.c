@@ -2,7 +2,7 @@
  * 右半（外周侧）状态屏。
  *
  * 竖版 68x160 画布 -> 旋转 270° -> 160x68 输出（这块面板转 90° 装）。
- * 顶部：电量 + WiFi 连接图标；中间：4 个圆角按钮（锁定键）；底部：LUNAR DUST。
+ * 顶部：电量条 + WiFi 连接图标；中间：4 个圆角按钮（锁定键）；底部：LUNAR DUST。
  */
 #include <zephyr/kernel.h>
 #include <lvgl.h>
@@ -69,35 +69,31 @@ static void draw_arc(lv_layer_t *layer, int cx, int cy, int r, int start, int en
 }
 
 static void draw_text(lv_layer_t *layer, int x, int y, int w, const char *text, bool white,
-                      const lv_font_t *font) {
+                      const lv_font_t *font, lv_text_align_t align) {
     lv_draw_label_dsc_t dsc;
     lv_draw_label_dsc_init(&dsc);
     dsc.color = white ? lv_color_white() : lv_color_black();
     dsc.font = font;
-    dsc.align = LV_TEXT_ALIGN_CENTER;
+    dsc.align = align;
     dsc.text = text;
 
     lv_area_t area = {.x1 = x, .y1 = y, .x2 = x + w - 1, .y2 = y + 15};
     lv_draw_label(layer, &dsc, &area);
 }
 
-/* 顶部：电量条 + 百分比 + WiFi 图标 */
+/* 顶部：电量条 + WiFi 图标（不显示百分比） */
 static void draw_top(lv_layer_t *layer) {
-    draw_rect(layer, 3, 3, 30, 12, false, 2);
-    draw_rect(layer, 33, 6, 2, 6, true, 0);
+    draw_rect(layer, 4, 3, 40, 12, false, 2);
+    draw_rect(layer, 44, 6, 2, 6, true, 0);
     if (have_battery) {
-        int fill = (battery_level * 26) / 100;
+        int fill = (battery_level * 36) / 100;
         if (fill > 0) {
-            draw_rect(layer, 5, 5, fill, 8, true, 1);
+            draw_rect(layer, 6, 5, fill, 8, true, 1);
         }
     }
 
-    char pct[8];
-    lv_snprintf(pct, sizeof(pct), "%d%%", have_battery ? battery_level : 0);
-    draw_text(layer, 36, 2, 22, pct, false, &lv_font_montserrat_12);
-
-    /* WiFi 图标：底部小圆点 + 两道向上张开的弧；未连接只画圆点 */
-    const int cx = 61;
+    /* WiFi 图标：底部圆点 + 两道向上张开的弧；未连接只画圆点 */
+    const int cx = 59;
     const int cy = 14;
     draw_rect(layer, cx - 1, cy - 1, 3, 3, true, 2);
 
@@ -122,7 +118,8 @@ static void draw_buttons(lv_layer_t *layer) {
         bool on = indicators & bits[i];
 
         draw_rect(layer, x, y, w, h, on, BUTTON_RADIUS);
-        draw_text(layer, x, y + 4, w, labels[i], on, &lv_font_montserrat_16);
+        draw_text(layer, x, y + 4, w, labels[i], on, &lv_font_montserrat_16,
+                  LV_TEXT_ALIGN_CENTER);
     }
 }
 
@@ -144,8 +141,9 @@ static void redraw(void) {
     draw_top(&layer);
     draw_buttons(&layer);
 
-    /* 底部：键盘名，常显 */
-    draw_text(&layer, 3, 136, 62, "LUNAR DUST", false, &lv_font_montserrat_12);
+    /* 底部：键盘名，常显，小字号单排 */
+    draw_text(&layer, 1, 138, PORT_W - 2, "LUNAR DUST", false, &lv_font_montserrat_10,
+              LV_TEXT_ALIGN_CENTER);
 
     lv_canvas_finish_layer(src_canvas, &layer);
 
