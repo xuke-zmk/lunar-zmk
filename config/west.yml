@@ -1,11 +1,17 @@
 manifest:
   remotes:
+    - name: a741725193
+      url-base: https://github.com/a741725193
     - name: cormoran
       url-base: https://github.com/cormoran
     - name: sekigon-gonnoc
       url-base: https://github.com/sekigon-gonnoc
 
   projects:
+    # 屏幕 UI：160x68 HUD
+    - name: zmk-hud
+      remote: a741725193
+      revision: main
     # =====================================================================
     # DYA Studio 基线：ZMK / Zephyr 换成 cormoran 的 fork
     # https://studio.dya.cormoran.works/developer-guide/level-2
