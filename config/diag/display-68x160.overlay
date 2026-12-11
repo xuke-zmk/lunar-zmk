@@ -1,0 +1,6 @@
+/* 竖版：68 宽 x 160 高 */
+&nice_view {
+    width = <68>;
+    height = <160>;
+    serial-vcom-inversion;
+};
