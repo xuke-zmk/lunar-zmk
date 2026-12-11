@@ -2,7 +2,7 @@
  * 右半（外周侧）状态屏。
  *
  * 竖版 68x160 画布 -> 旋转 270° -> 160x68 输出（这块面板转 90° 装）。
- * 顶部电量 + 连接状态；中间 4 个圆角长方形按钮显示锁定键。
+ * 顶部：电量 + WiFi 连接图标；中间：4 个圆角按钮（锁定键）；底部：LUNAR DUST。
  */
 #include <zephyr/kernel.h>
 #include <lvgl.h>
@@ -24,7 +24,6 @@
 
 #define BUTTON_RADIUS 8
 
-/* HID LED 报告位 */
 #define IND_NUM     0x01
 #define IND_CAPS    0x02
 #define IND_SCROLL  0x04
@@ -55,6 +54,20 @@ static void draw_rect(lv_layer_t *layer, int x, int y, int w, int h, bool filled
     lv_draw_rect(layer, &dsc, &area);
 }
 
+static void draw_arc(lv_layer_t *layer, int cx, int cy, int r, int start, int end, int width) {
+    lv_draw_arc_dsc_t dsc;
+    lv_draw_arc_dsc_init(&dsc);
+    dsc.color = lv_color_black();
+    dsc.opa = LV_OPA_COVER;
+    dsc.width = width;
+    dsc.radius = r;
+    dsc.center.x = cx;
+    dsc.center.y = cy;
+    dsc.start_angle = start;
+    dsc.end_angle = end;
+    lv_draw_arc(layer, &dsc);
+}
+
 static void draw_text(lv_layer_t *layer, int x, int y, int w, const char *text, bool white,
                       const lv_font_t *font) {
     lv_draw_label_dsc_t dsc;
@@ -68,7 +81,7 @@ static void draw_text(lv_layer_t *layer, int x, int y, int w, const char *text, 
     lv_draw_label(layer, &dsc, &area);
 }
 
-/* 顶部：电量图标 + 百分比 + 连接状态 */
+/* 顶部：电量条 + 百分比 + WiFi 图标 */
 static void draw_top(lv_layer_t *layer) {
     draw_rect(layer, 3, 3, 30, 12, false, 2);
     draw_rect(layer, 33, 6, 2, 6, true, 0);
@@ -81,9 +94,17 @@ static void draw_top(lv_layer_t *layer) {
 
     char pct[8];
     lv_snprintf(pct, sizeof(pct), "%d%%", have_battery ? battery_level : 0);
-    draw_text(layer, 38, 2, 26, pct, false, &lv_font_montserrat_12);
+    draw_text(layer, 36, 2, 22, pct, false, &lv_font_montserrat_12);
 
-    draw_rect(layer, 58, 4, 7, 7, zmk_split_bt_peripheral_is_connected(), 2);
+    /* WiFi 图标：底部小圆点 + 两道向上张开的弧；未连接只画圆点 */
+    const int cx = 61;
+    const int cy = 14;
+    draw_rect(layer, cx - 1, cy - 1, 3, 3, true, 2);
+
+    if (zmk_split_bt_peripheral_is_connected()) {
+        draw_arc(layer, cx, cy, 4, 215, 325, 1);
+        draw_arc(layer, cx, cy, 7, 215, 325, 1);
+    }
 }
 
 /* 中间：4 个圆角长方形按钮 */
@@ -93,15 +114,15 @@ static void draw_buttons(lv_layer_t *layer) {
 
     const int x = 3;
     const int w = 62;
-    const int h = 26;
-    const int gap = 5;
+    const int h = 24;
+    const int gap = 4;
 
     for (int i = 0; i < 4; i++) {
         int y = 22 + i * (h + gap);
         bool on = indicators & bits[i];
 
         draw_rect(layer, x, y, w, h, on, BUTTON_RADIUS);
-        draw_text(layer, x, y + 5, w, labels[i], on, &lv_font_montserrat_16);
+        draw_text(layer, x, y + 4, w, labels[i], on, &lv_font_montserrat_16);
     }
 }
 
@@ -122,6 +143,9 @@ static void redraw(void) {
 
     draw_top(&layer);
     draw_buttons(&layer);
+
+    /* 底部：键盘名，常显 */
+    draw_text(&layer, 3, 136, 62, "LUNAR DUST", false, &lv_font_montserrat_12);
 
     lv_canvas_finish_layer(src_canvas, &layer);
 
