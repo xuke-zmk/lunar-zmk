@@ -3,12 +3,9 @@
  *
  * 竖版 68x160 画布 -> 旋转 270° -> 160x68 输出（这块面板转 90° 装）。
  * 顶部：电量条 + WiFi 连接图标；中间：4 个圆角按钮（锁定键）；底部：LUNAR DUST。
- *
- * WiFi 图标用 draw_rect 逐点拼出弧线（lv_draw_arc 在这套 LVGL 配置下不出图）。
  */
 #include <zephyr/kernel.h>
 #include <lvgl.h>
-#include <math.h>
 
 #include <zmk/display.h>
 #include <zmk/battery.h>
@@ -16,6 +13,7 @@
 #include <zmk/events/battery_state_changed.h>
 #include <zmk/events/hid_indicators_changed.h>
 #include <zmk/hid_indicators.h>
+#include <zmk/split/bluetooth/peripheral.h>
 
 #define PANEL_W 160
 #define PANEL_H 68
@@ -30,8 +28,6 @@
 #define IND_CAPS    0x02
 #define IND_SCROLL  0x04
 #define IND_COMPOSE 0x08
-
-#define DEG2RAD(d) ((d) * 3.14159265f / 180.0f)
 
 static uint8_t src_buf[PORT_W * PORT_H];
 static uint8_t dst_buf[PANEL_W * PANEL_H];
@@ -58,16 +54,28 @@ static void draw_rect(lv_layer_t *layer, int x, int y, int w, int h, bool filled
     lv_draw_rect(layer, &dsc, &area);
 }
 
-static void draw_dot(lv_layer_t *layer, int x, int y) { draw_rect(layer, x - 1, y - 1, 3, 3, true, 0); }
+static void draw_dot(lv_layer_t *layer, int x, int y) { draw_rect(layer, x, y, 2, 2, true, 0); }
 
-/* 用 2x2 的点沿圆弧排列，拼出弧线（角度 0=右，顺时针） */
-static void draw_arc_dots(lv_layer_t *layer, int cx, int cy, int r, int start, int end, int step) {
-    for (int a = start; a <= end; a += step) {
-        float rad = DEG2RAD((float)a);
-        int x = cx + (int)lroundf((float)r * cosf(rad));
-        int y = cy + (int)lroundf((float)r * sinf(rad));
-        draw_dot(layer, x, y);
-    }
+static const int8_t wifi_pts[][2] = {
+    {-4, -1}, {4, -1}, {-6, -2}, {-3, -2}, {3, -2}, {6, -2}, {-8, -3}, {-5, -3},
+    {-3, -3}, {-2, -3}, {2, -3}, {3, -3}, {5, -3}, {8, -3}, {-5, -4}, {-1, -4}, {0, -4},
+    {1, -4}, {5, -4}, {-8, -5}, {-4, -5}, {-3, -5}, {3, -5}, {4, -5}, {8, -5}, {-7, -6},
+    {-2, -6}, {-1, -6}, {0, -6}, {1, -6}, {2, -6}, {7, -6}, {-6, -7}, {6, -7}, {-5, -8},
+    {-3, -8}, {3, -8}, {5, -8}, {-2, -9}, {0, -9}, {2, -9},
+};
+
+static void draw_arc(lv_layer_t *layer, int cx, int cy, int r, int start, int end, int width) {
+    lv_draw_arc_dsc_t dsc;
+    lv_draw_arc_dsc_init(&dsc);
+    dsc.color = lv_color_black();
+    dsc.opa = LV_OPA_COVER;
+    dsc.width = width;
+    dsc.radius = r;
+    dsc.center.x = cx;
+    dsc.center.y = cy;
+    dsc.start_angle = start;
+    dsc.end_angle = end;
+    lv_draw_arc(layer, &dsc);
 }
 
 static void draw_text(lv_layer_t *layer, int x, int y, int w, const char *text, bool white,
@@ -83,30 +91,29 @@ static void draw_text(lv_layer_t *layer, int x, int y, int w, const char *text, 
     lv_draw_label(layer, &dsc, &area);
 }
 
-/* 顶部：电量条 + WiFi 图标（三道弧 + 圆点，仿左半右上角） */
+/* 顶部：电量条（按左半的比例：29x12 外壳 + 3x6 电极）+ WiFi 图标 */
 static void draw_top(lv_layer_t *layer) {
-    const int bx = 5;
-    const int by = 4;
+    const int bx = 4;  /* 电量条左边界 */
+    const int by = 3;  /* 电量条上边界 */
 
-    draw_rect(layer, bx, by, 24, 11, false, 2);          /* 电池外壳 */
-    draw_rect(layer, bx + 24, by + 3, 2, 5, true, 1);    /* 电极 */
+    draw_rect(layer, bx, by, 29, 12, false, 1);          /* 外壳 */
+    draw_rect(layer, bx + 29, by + 3, 3, 6, true, 0);    /* 电极 */
 
     if (have_battery) {
-        int fill = (battery_level * 20) / 100;
+        int fill = (battery_level * 25) / 100;
         if (fill > 0) {
-            draw_rect(layer, bx + 2, by + 2, fill, 7, true, 1);
+            draw_rect(layer, bx + 2, by + 2, fill, 8, true, 0);
         }
     }
 
-    /* WiFi：底部 4x4 圆点 + 三道向上的弧；未连接只留圆点 */
+    /* WiFi 图标：底部圆点 + 三道向上张开的弧（静态点阵，1bpp 下稳定显示） */
     const int cx = 57;
     const int cy = 16;
     draw_rect(layer, cx - 2, cy - 2, 4, 4, true, 2);
 
-    /* 外周侧只要在运行就是连着中央的，直接常显三道弧 */
-    draw_arc_dots(layer, cx, cy, 4, 210, 330, 12);
-    draw_arc_dots(layer, cx, cy, 7, 210, 330, 10);
-    draw_arc_dots(layer, cx, cy, 10, 210, 330, 8);
+    for (int i = 0; i < (int)(sizeof(wifi_pts) / sizeof(wifi_pts[0])); i++) {
+        draw_dot(layer, cx + wifi_pts[i][0], cy + wifi_pts[i][1]);
+    }
 }
 
 /* 中间：4 个圆角长方形按钮 */
@@ -147,6 +154,7 @@ static void redraw(void) {
     draw_top(&layer);
     draw_buttons(&layer);
 
+    /* 底部：键盘名，常显，最小字号单排 */
     draw_text(&layer, 0, 140, PORT_W, "LUNAR DUST", false, &lv_font_montserrat_8,
               LV_TEXT_ALIGN_CENTER);
 
