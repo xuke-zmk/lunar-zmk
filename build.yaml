@@ -1,12 +1,10 @@
-# This file generates the GitHub Actions matrix
-#
-# 屏幕：lunar_lcd（Sharp 160x68 记忆液晶 + 原版三画布 UI，每块旋转 270°）
+# 完全照抄 zmk-new_corne：官方 nice_view shield，不做任何 DT 覆盖
 include:
   - board: nice_nano//zmk
-    shield: paw_left lunar_lcd
+    shield: paw_left nice_view
     snippet: studio-rpc-usb-uart nrf52840-nosd
     artifact-name: paw_left
   - board: nice_nano//zmk
-    shield: paw_right lunar_lcd
+    shield: paw_right nice_view
     snippet: nrf52840-nosd
     artifact-name: paw_right
