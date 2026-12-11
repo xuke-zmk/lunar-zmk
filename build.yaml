@@ -1,13 +1,12 @@
 # This file generates the GitHub Actions matrix
 #
-# 屏幕：paw_left / paw_right 后面挂 nice_view_gem（Sharp 记忆液晶 160x68），
-# ZMK 会把屏幕 shield 的 overlay 叠在 paw 的 spi3 上。
+# 屏幕：lunar_lcd（Sharp 160x68 记忆液晶 + 原版三画布 UI，每块旋转 270°）
 include:
   - board: nice_nano//zmk
-    shield: paw_left nice_view_gem
+    shield: paw_left lunar_lcd
     snippet: studio-rpc-usb-uart nrf52840-nosd
     artifact-name: paw_left
   - board: nice_nano//zmk
-    shield: paw_right nice_view_gem
+    shield: paw_right lunar_lcd
     snippet: nrf52840-nosd
     artifact-name: paw_right
