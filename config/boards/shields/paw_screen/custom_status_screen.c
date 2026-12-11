@@ -136,8 +136,9 @@ static void redraw(void) {
     draw_buttons(&layer);
 
     /* 底部：键盘名，常显，最小字号单排 */
-    draw_text(&layer, 0, 140, PORT_W, "LUNAR DUST", false, &lv_font_montserrat_8,
-              LV_TEXT_ALIGN_CENTER);
+    /* 底部键盘名：贴着屏幕下边缘 */
+    draw_text(&layer, 0, PORT_H - lv_font_montserrat_8.line_height, PORT_W, "LUNAR DUST",
+              false, &lv_font_montserrat_8, LV_TEXT_ALIGN_CENTER);
 
     lv_canvas_finish_layer(src_canvas, &layer);
 
