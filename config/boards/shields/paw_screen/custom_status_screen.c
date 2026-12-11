@@ -16,7 +16,6 @@
 #include <zmk/events/battery_state_changed.h>
 #include <zmk/events/hid_indicators_changed.h>
 #include <zmk/hid_indicators.h>
-#include <zmk/split/bluetooth/peripheral.h>
 
 #define PANEL_W 160
 #define PANEL_H 68
@@ -59,7 +58,7 @@ static void draw_rect(lv_layer_t *layer, int x, int y, int w, int h, bool filled
     lv_draw_rect(layer, &dsc, &area);
 }
 
-static void draw_dot(lv_layer_t *layer, int x, int y) { draw_rect(layer, x, y, 2, 2, true, 0); }
+static void draw_dot(lv_layer_t *layer, int x, int y) { draw_rect(layer, x - 1, y - 1, 3, 3, true, 0); }
 
 /* 用 2x2 的点沿圆弧排列，拼出弧线（角度 0=右，顺时针） */
 static void draw_arc_dots(lv_layer_t *layer, int cx, int cy, int r, int start, int end, int step) {
@@ -104,11 +103,10 @@ static void draw_top(lv_layer_t *layer) {
     const int cy = 16;
     draw_rect(layer, cx - 2, cy - 2, 4, 4, true, 2);
 
-    if (zmk_split_bt_peripheral_is_connected()) {
-        draw_arc_dots(layer, cx, cy, 4, 210, 330, 12);
-        draw_arc_dots(layer, cx, cy, 7, 210, 330, 10);
-        draw_arc_dots(layer, cx, cy, 10, 210, 330, 8);
-    }
+    /* 外周侧只要在运行就是连着中央的，直接常显三道弧 */
+    draw_arc_dots(layer, cx, cy, 4, 210, 330, 12);
+    draw_arc_dots(layer, cx, cy, 7, 210, 330, 10);
+    draw_arc_dots(layer, cx, cy, 10, 210, 330, 8);
 }
 
 /* 中间：4 个圆角长方形按钮 */
