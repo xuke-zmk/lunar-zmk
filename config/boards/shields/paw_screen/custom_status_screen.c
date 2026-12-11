@@ -77,23 +77,27 @@ static void draw_text(lv_layer_t *layer, int x, int y, int w, const char *text, 
     dsc.align = align;
     dsc.text = text;
 
-    lv_area_t area = {.x1 = x, .y1 = y, .x2 = x + w - 1, .y2 = y + 15};
+    lv_area_t area = {.x1 = x, .y1 = y, .x2 = x + w - 1, .y2 = y + font->line_height};
     lv_draw_label(layer, &dsc, &area);
 }
 
-/* 顶部：电量条 + WiFi 图标（不显示百分比） */
+/* 顶部：电量条（按左半的比例：29x12 外壳 + 3x6 电极）+ WiFi 图标 */
 static void draw_top(lv_layer_t *layer) {
-    draw_rect(layer, 4, 3, 40, 12, false, 2);
-    draw_rect(layer, 44, 6, 2, 6, true, 0);
+    const int bx = 4;  /* 电量条左边界 */
+    const int by = 3;  /* 电量条上边界 */
+
+    draw_rect(layer, bx, by, 29, 12, false, 1);          /* 外壳 */
+    draw_rect(layer, bx + 29, by + 3, 3, 6, true, 0);    /* 电极 */
+
     if (have_battery) {
-        int fill = (battery_level * 36) / 100;
+        int fill = (battery_level * 25) / 100;
         if (fill > 0) {
-            draw_rect(layer, 6, 5, fill, 8, true, 1);
+            draw_rect(layer, bx + 2, by + 2, fill, 8, true, 0);
         }
     }
 
-    /* WiFi 图标：底部圆点 + 两道向上张开的弧；未连接只画圆点 */
-    const int cx = 59;
+    /* WiFi：底部圆点 + 两道向上张开的弧；未连接只画圆点 */
+    const int cx = 58;
     const int cy = 14;
     draw_rect(layer, cx - 1, cy - 1, 3, 3, true, 2);
 
@@ -141,8 +145,8 @@ static void redraw(void) {
     draw_top(&layer);
     draw_buttons(&layer);
 
-    /* 底部：键盘名，常显，小字号单排 */
-    draw_text(&layer, 1, 138, PORT_W - 2, "LUNAR DUST", false, &lv_font_montserrat_10,
+    /* 底部：键盘名，常显，最小字号单排 */
+    draw_text(&layer, 0, 140, PORT_W, "LUNAR DUST", false, &lv_font_montserrat_8,
               LV_TEXT_ALIGN_CENTER);
 
     lv_canvas_finish_layer(src_canvas, &layer);
