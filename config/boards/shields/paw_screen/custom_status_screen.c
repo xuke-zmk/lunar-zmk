@@ -84,29 +84,30 @@ static void draw_text(lv_layer_t *layer, int x, int y, int w, const char *text, 
     lv_draw_label(layer, &dsc, &area);
 }
 
-/* 顶部：电量条 + WiFi 图标 */
+/* 顶部：电量条 + WiFi 图标（三道弧 + 圆点，仿左半右上角） */
 static void draw_top(lv_layer_t *layer) {
-    const int bx = 4;
-    const int by = 3;
+    const int bx = 5;
+    const int by = 4;
 
-    draw_rect(layer, bx, by, 29, 12, false, 1);          /* 外壳 */
-    draw_rect(layer, bx + 29, by + 3, 3, 6, true, 0);    /* 电极 */
+    draw_rect(layer, bx, by, 24, 11, false, 2);          /* 电池外壳 */
+    draw_rect(layer, bx + 24, by + 3, 2, 5, true, 1);    /* 电极 */
 
     if (have_battery) {
-        int fill = (battery_level * 25) / 100;
+        int fill = (battery_level * 20) / 100;
         if (fill > 0) {
-            draw_rect(layer, bx + 2, by + 2, fill, 8, true, 0);
+            draw_rect(layer, bx + 2, by + 2, fill, 7, true, 1);
         }
     }
 
-    /* WiFi：底部 4x4 圆点 + 两道向上的弧（未连接只留圆点） */
-    const int cx = 58;
-    const int cy = 15;
+    /* WiFi：底部 4x4 圆点 + 三道向上的弧；未连接只留圆点 */
+    const int cx = 57;
+    const int cy = 16;
     draw_rect(layer, cx - 2, cy - 2, 4, 4, true, 2);
 
     if (zmk_split_bt_peripheral_is_connected()) {
-        draw_arc_dots(layer, cx, cy, 5, 205, 335, 10);
-        draw_arc_dots(layer, cx, cy, 9, 205, 335, 8);
+        draw_arc_dots(layer, cx, cy, 4, 210, 330, 12);
+        draw_arc_dots(layer, cx, cy, 7, 210, 330, 10);
+        draw_arc_dots(layer, cx, cy, 10, 210, 330, 8);
     }
 }
 
