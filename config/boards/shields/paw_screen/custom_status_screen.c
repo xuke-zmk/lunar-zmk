@@ -1,11 +1,11 @@
 /*
- * 右半（外周侧）状态屏：电量 + CAPS / NUM / SCRL。
+ * 右半（外周侧）状态屏：电量 + CAPS / NUM / SCRL，整幅旋转 90°。
  *
- * 这块面板是转 90° 装的，fork 里的 nice_view 控件用 rotate_canvas(270°) 处理，
- * 这里用同样的方法：先在 68x160 的竖版画布上绘制，再 lv_draw_sw_rotate
- * 转 270° 写进 160x68 的显示画布。
+ * 这块面板是转 90° 装的，和 fork 里 nice_view 控件一样用「竖版画布 + 旋转
+ * 270°」来处理：先在 68x160 上画，再 lv_draw_sw_rotate 写进 160x68。
  *
- * 指示灯来自中央侧：split 服务收到 LED 报告后 raise_zmk_hid_indicators_changed()。
+ * LVGL 9 里 canvas 绘制要走 layer：lv_canvas_init_layer -> lv_draw_* ->
+ * lv_canvas_finish_layer。
  */
 #include <zephyr/kernel.h>
 #include <lvgl.h>
@@ -22,7 +22,6 @@
 #define PORT_W  68
 #define PORT_H  160
 
-/* 旋转方向：270 = 和 fork 里 nice_view 控件一致 */
 #define SCREEN_ROTATION LV_DISPLAY_ROTATION_270
 
 static uint8_t src_buf[PORT_W * PORT_H];
@@ -34,32 +33,44 @@ static lv_obj_t *dst_canvas;
 static bool have_battery;
 static uint8_t battery_level;
 static uint8_t indicators;
+static bool showing;
 
-static void fill_rect(lv_obj_t *canvas, int x, int y, int w, int h, bool white) {
+static void draw_rect(lv_layer_t *layer, int x, int y, int w, int h, bool white) {
     lv_draw_rect_dsc_t dsc;
     lv_draw_rect_dsc_init(&dsc);
     dsc.bg_color = white ? lv_color_white() : lv_color_black();
     dsc.bg_opa = LV_OPA_COVER;
-    lv_canvas_draw_rect(canvas, x, y, w, h, &dsc);
+
+    lv_area_t area = {.x1 = x, .y1 = y, .x2 = x + w - 1, .y2 = y + h - 1};
+    lv_draw_rect(layer, &dsc, &area);
 }
 
-static void draw_text(lv_obj_t *canvas, int x, int y, int w, const char *text, bool white,
-                      const lv_font_t *font) {
+static void draw_text(lv_layer_t *layer, int x, int y, int w, const char *text, bool white) {
     lv_draw_label_dsc_t dsc;
     lv_draw_label_dsc_init(&dsc);
     dsc.color = white ? lv_color_white() : lv_color_black();
-    dsc.font = font;
+    dsc.font = &lv_font_montserrat_16;
     dsc.align = LV_TEXT_ALIGN_LEFT;
-    lv_canvas_draw_text(canvas, x, y, w, &dsc, text);
+    dsc.text = text;
+
+    lv_area_t area = {.x1 = x, .y1 = y, .x2 = x + w - 1, .y2 = y + 23};
+    lv_draw_label(layer, &dsc, &area);
 }
 
-static void chip(lv_obj_t *canvas, int y, const char *label, bool on) {
-    fill_rect(canvas, 2, y, 64, 22, !on);
-    draw_text(canvas, 5, y + 3, 60, label, on, &lv_font_montserrat_16);
+static void chip(lv_layer_t *layer, int y, const char *label, bool on) {
+    draw_rect(layer, 2, y, 64, 22, !on);
+    draw_text(layer, 5, y + 3, 60, label, on);
 }
 
 static void redraw(void) {
-    lv_canvas_fill_bg(src_canvas, lv_color_white(), LV_OPA_COVER);
+    if (!showing || !src_canvas || !dst_canvas) {
+        return;
+    }
+
+    lv_layer_t layer;
+    lv_canvas_init_layer(src_canvas, &layer);
+
+    draw_rect(&layer, 0, 0, PORT_W, PORT_H, true);
 
     char line[24];
     if (have_battery) {
@@ -67,13 +78,17 @@ static void redraw(void) {
     } else {
         lv_snprintf(line, sizeof(line), "BAT --%%");
     }
-    draw_text(src_canvas, 3, 3, 62, line, false, &lv_font_montserrat_16);
+    draw_text(&layer, 3, 3, 62, line, false);
 
-    chip(src_canvas, 96, "CAPS", indicators & 0x02);
-    chip(src_canvas, 120, "NUM", indicators & 0x01);
-    chip(src_canvas, 144, "SCRL", indicators & 0x04);
+    chip(&layer, 96, "CAPS", indicators & 0x02);
+    chip(&layer, 120, "NUM", indicators & 0x01);
+    chip(&layer, 144, "SCRL", indicators & 0x04);
 
-    lv_draw_sw_rotate(src_buf, dst_buf, PORT_W, PORT_H, PORT_W, PANEL_W, SCREEN_ROTATION,
+    lv_canvas_finish_layer(src_canvas, &layer);
+
+    const uint8_t *src = lv_canvas_get_draw_buf(src_canvas)->data;
+    uint8_t *dst = lv_canvas_get_draw_buf(dst_canvas)->data;
+    lv_draw_sw_rotate(src, dst, PORT_W, PORT_H, PORT_W, PANEL_W, SCREEN_ROTATION,
                       LV_COLOR_FORMAT_L8);
     lv_obj_invalidate(dst_canvas);
 }
@@ -107,18 +122,17 @@ lv_obj_t *zmk_display_status_screen(void) {
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
     lv_obj_set_style_pad_all(screen, 0, 0);
 
-    /* 显示画布：横向 160x68 */
     dst_canvas = lv_canvas_create(screen);
     lv_canvas_set_buffer(dst_canvas, dst_buf, PANEL_W, PANEL_H, LV_COLOR_FORMAT_L8);
     lv_obj_align(dst_canvas, LV_ALIGN_TOP_LEFT, 0, 0);
 
-    /* 绘制画布：竖向 68x160，不显示 */
     src_canvas = lv_canvas_create(screen);
     lv_canvas_set_buffer(src_canvas, src_buf, PORT_W, PORT_H, LV_COLOR_FORMAT_L8);
     lv_obj_add_flag(src_canvas, LV_OBJ_FLAG_HIDDEN);
 
     have_battery = false;
     indicators = 0;
+    showing = true;
     redraw();
 
     return screen;
