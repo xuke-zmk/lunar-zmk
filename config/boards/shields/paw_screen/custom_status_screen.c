@@ -2,7 +2,10 @@
  * 右半（外周侧）状态屏。
  *
  * 竖版 68x160 画布 -> 旋转 270° -> 160x68 输出（这块面板转 90° 装）。
- * 顶部：电量条 + WiFi 连接图标；中间：4 个圆角按钮（锁定键）；底部：LUNAR DUST。
+ * 顶部：电量 + 蓝牙图标；中间：4 个圆角按钮（Aurebesh 文字）；底部：Aurebesh logo。
+ *
+ * 所有文字/图标都是 1bpp 位图，layer 结束后直接写进 L8 画布缓冲，
+ * 不产生 LVGL 绘制对象（HEAP_MEM_POOL_SIZE=0，绘制对象多了会分配失败）。
  */
 #include <zephyr/kernel.h>
 #include <lvgl.h>
@@ -28,16 +31,87 @@
 #define IND_SCROLL  0x04
 #define IND_COMPOSE 0x08
 
-static uint8_t src_buf[PORT_W * PORT_H];
-static uint8_t dst_buf[PANEL_W * PANEL_H];
+/* 蓝牙图标：nice-view-elemental，12x17 1bpp */
+static const uint8_t bt_bits[] = {
+    0x0f, 0x00, 0x3f, 0xc0, 0x7f, 0xe0, 0x7b, 0xe0, 0xf9, 0xf0, 0xfa, 0xf0,
+    0xeb, 0x70, 0xf2, 0xf0, 0xf9, 0xf0, 0xf2, 0xf0, 0xeb, 0x70, 0xfa, 0xf0,
+    0xf9, 0xf0, 0x7b, 0xe0, 0x7f, 0xe0, 0x3f, 0xc0, 0x0f, 0x00,
+};
 
-static lv_obj_t *src_canvas;
-static lv_obj_t *dst_canvas;
+#define BT_W 12
+#define BT_H 17
+#define BT_STRIDE 2
 
-static bool have_battery;
-static uint8_t battery_level;
-static uint8_t indicators;
-static bool ready;
+static const uint8_t lbl_caps[] = {
+    0xc0, 0x30, 0x07, 0x87, 0x31, 0xc0, 0x30, 0xc0, 0x30, 0x1e, 0x0f, 0x30,
+    0xe0, 0x30, 0xc0, 0x3f, 0xfc, 0x0c, 0x30, 0x70, 0x30, 0xc0, 0x3f, 0xf0,
+    0x0c, 0x30, 0x38, 0x30, 0xdb, 0x00, 0x00, 0x0c, 0x30, 0x1c, 0x30, 0xdb,
+    0x00, 0x00, 0x0c, 0x30, 0x0e, 0x30, 0xdb, 0x00, 0x00, 0x0c, 0x30, 0x07,
+    0x30, 0x03, 0x3f, 0xe0, 0x0c, 0x33, 0xc3, 0xb0, 0x03, 0x3f, 0xf8, 0x0c,
+    0x33, 0xf1, 0xf0, 0x03, 0x30, 0x1e, 0x0f, 0xf0, 0x78, 0xf0, 0x03, 0x30,
+    0x07, 0x87, 0xf0, 0x18, 0x70,
+};
+
+#define LBL_CAPS_W 53
+#define LBL_CAPS_H 11
+#define LBL_CAPS_STRIDE 7
+
+static const uint8_t lbl_num[] = {
+    0x38, 0x70, 0x07, 0x03, 0xf8, 0x07, 0xc0, 0x70, 0xf8, 0x07, 0x07, 0xf8,
+    0x07, 0xc0, 0x60, 0xf8, 0x07, 0x0f, 0xf8, 0x0f, 0xc0, 0xe0, 0xfc, 0x07,
+    0x1c, 0x38, 0x0e, 0x00, 0xe1, 0xdc, 0x07, 0x38, 0x38, 0x1e, 0x00, 0xe1,
+    0xce, 0x07, 0x30, 0x38, 0x1c, 0x00, 0xe3, 0x8e, 0x07, 0x00, 0x38, 0x3c,
+    0x00, 0xe3, 0x87, 0x07, 0x00, 0x38, 0x38, 0x00, 0xe7, 0x07, 0x07, 0x00,
+    0x38, 0x78, 0x00, 0xe7, 0x03, 0x87, 0x00, 0x38, 0x70, 0x00, 0x7e, 0x03,
+    0x87, 0x00, 0x38, 0xf0, 0x00, 0x7e, 0x01, 0xc7, 0xff, 0xf8, 0xff, 0xc0,
+    0x7c, 0x01, 0xc7, 0xff, 0xf9, 0xff, 0xc0, 0x3c, 0x00, 0xe7, 0xff, 0xf9,
+    0xff, 0x80,
+};
+
+#define LBL_NUM_W 50
+#define LBL_NUM_H 14
+#define LBL_NUM_STRIDE 7
+
+static const uint8_t lbl_scrl[] = {
+    0x38, 0x03, 0x30, 0x07, 0xff, 0x00, 0x60, 0x1c, 0x03, 0x30, 0x0f, 0xfe,
+    0x00, 0x60, 0x0e, 0x03, 0x30, 0x00, 0x1e, 0x00, 0x60, 0x07, 0x03, 0x30,
+    0x00, 0x1c, 0x00, 0x60, 0x03, 0x83, 0x36, 0xc0, 0x38, 0x00, 0x60, 0x01,
+    0xc3, 0x36, 0xc0, 0x70, 0x00, 0x60, 0x00, 0xe3, 0x36, 0xc0, 0x70, 0x18,
+    0x60, 0x60, 0x73, 0x36, 0xc0, 0xe0, 0x3c, 0x60, 0x78, 0x3b, 0x00, 0xc1,
+    0xc0, 0x1f, 0x60, 0x7f, 0x1f, 0x00, 0xc3, 0x80, 0x07, 0xe0, 0x0f, 0x8f,
+    0x00, 0xc3, 0x80, 0x03, 0xe0, 0x01, 0x07, 0x00, 0xc7, 0x00, 0x00, 0xe0,
+};
+
+#define LBL_SCRL_W 52
+#define LBL_SCRL_H 12
+#define LBL_SCRL_STRIDE 7
+
+static const uint8_t lbl_comp[] = {
+    0xe0, 0x00, 0xff, 0x00, 0x0f, 0x0f, 0x38, 0xe0, 0x00, 0xff, 0x80, 0x1f,
+    0x1f, 0x38, 0xe0, 0x01, 0xc3, 0x80, 0x1c, 0x38, 0x38, 0xe0, 0x01, 0xc1,
+    0xc0, 0x38, 0x38, 0x38, 0xfd, 0x83, 0x81, 0xc0, 0x38, 0x38, 0x38, 0xfd,
+    0x83, 0x80, 0xc0, 0x70, 0x30, 0x38, 0xfd, 0x87, 0x00, 0xe0, 0x70, 0x30,
+    0x38, 0xfd, 0x87, 0x00, 0xe0, 0xe0, 0x38, 0x38, 0xfd, 0x87, 0x00, 0x70,
+    0xe0, 0x38, 0x38, 0x01, 0x8e, 0x00, 0x71, 0xe0, 0x38, 0x38, 0x01, 0x8e,
+    0x00, 0x71, 0xe0, 0x1f, 0xf8, 0x01, 0x8f, 0xff, 0xf3, 0xff, 0x1f, 0xf8,
+    0x01, 0x87, 0xff, 0xe3, 0xfe, 0x0f, 0xf8,
+};
+
+#define LBL_COMP_W 53
+#define LBL_COMP_H 13
+#define LBL_COMP_STRIDE 7
+
+/* 底部 logo：Aurebesh 单行 LUNAR DUST */
+static const uint8_t logo_bits[] = {
+    0x1b, 0xac, 0x7c, 0x78, 0x3e, 0xe8, 0x88, 0x18, 0xdc, 0x00, 0x10, 0x3a,
+    0x24, 0x88, 0x58, 0xd2, 0x78, 0x20, 0x12, 0x32, 0xaa, 0x3f, 0xa2, 0x46,
+    0x40, 0x23, 0xed, 0x9c,
+};
+
+#define LOGO_W 56
+#define LOGO_H 4
+#define LOGO_STRIDE 7
+
 
 static void draw_rect(lv_layer_t *layer, int x, int y, int w, int h, bool filled, int radius) {
     lv_draw_rect_dsc_t dsc;
@@ -53,104 +127,110 @@ static void draw_rect(lv_layer_t *layer, int x, int y, int w, int h, bool filled
     lv_draw_rect(layer, &dsc, &area);
 }
 
-static const uint8_t bt_runs[][3] = {
-    {0, 4, 4}, {1, 2, 8}, {2, 1, 10}, {3, 1, 4}, {3, 6, 5}, {4, 0, 5}, {4, 7, 5}, {5, 0, 5},
-    {5, 6, 1}, {5, 8, 4}, {6, 0, 3}, {6, 4, 1}, {6, 6, 2}, {6, 9, 3}, {7, 0, 4}, {7, 6, 1},
-    {7, 8, 4}, {8, 0, 5}, {8, 7, 5}, {9, 0, 4}, {9, 6, 1}, {9, 8, 4}, {10, 0, 3}, {10, 4, 1},
-    {10, 6, 2}, {10, 9, 3}, {11, 0, 5}, {11, 6, 1}, {11, 8, 4}, {12, 0, 5}, {12, 7, 5},
-    {13, 1, 4}, {13, 6, 5}, {14, 1, 10}, {15, 2, 8}, {16, 4, 4},
-};
-
-
-/* Aurebesh logo（silvinor/font-aurebesh, OFL-1.1），直接写画布缓冲区 */
-#define LOGO_W 55
-#define LOGO_H 19
-#define LOGO_STRIDE 7
-
-static const uint8_t logo_bits[] = {
-    0x06, 0xc7, 0xcc, 0x60, 0xc0, 0x73, 0xfc, 0x06, 0xc7, 0xcc, 0xe0, 0xc1,
-    0xe3, 0xfc, 0x06, 0xc8, 0xc8, 0xf0, 0xff, 0x80, 0x18, 0x06, 0xd0, 0xd9,
-    0xb0, 0xfe, 0x00, 0x30, 0x06, 0xc0, 0xd9, 0x98, 0x00, 0x00, 0x70, 0xe6,
-    0xc0, 0xdb, 0x18, 0xfe, 0x00, 0x60, 0x76, 0xc0, 0xcb, 0x0c, 0xff, 0x80,
-    0xc0, 0x3e, 0xff, 0xce, 0x0c, 0xc1, 0xe1, 0x80, 0x0e, 0xff, 0xc6, 0x04,
-    0xc0, 0x73, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0xf9,
-    0x8f, 0x9c, 0x0c, 0x0c, 0x00, 0x07, 0xf9, 0x8f, 0x8e, 0x0c, 0x0c, 0x00,
-    0x00, 0x31, 0x91, 0x87, 0x0c, 0x0c, 0x00, 0x00, 0x61, 0xa1, 0x83, 0x8c,
-    0x0c, 0x00, 0x03, 0xe1, 0x81, 0x81, 0xcd, 0x8c, 0xc0, 0x07, 0xc1, 0x81,
-    0x90, 0xec, 0xcc, 0xc0, 0x01, 0x81, 0x81, 0xbc, 0x7c, 0x6d, 0x80, 0x03,
-    0x01, 0xff, 0x8f, 0x3c, 0x7f, 0x00, 0x07, 0x01, 0xff, 0x83, 0x1c, 0x3e,
-    0x00,
-};
-
-/* 把 logo 直接写进画布缓冲区（L8：0=黑 255=白），不产生绘制对象 */
-static void blit_logo(uint8_t *buf, int stride_px, int buf_h) {
-    const int lx = (stride_px - LOGO_W) / 2;
-    const int ly = buf_h - LOGO_H;
-
-    for (int y = 0; y < LOGO_H; y++) {
-        for (int x = 0; x < LOGO_W; x++) {
-            uint8_t bit = (logo_bits[y * LOGO_STRIDE + (x >> 3)] >> (7 - (x & 7))) & 1;
-            if (bit) {
-                buf[(ly + y) * stride_px + (lx + x)] = 0;
+/* 把 1bpp 位图直接写进 L8 画布缓冲：0 = 黑，255 = 白。零绘制对象、零内存分配。 */
+static void blit(uint8_t *buf, int stride_px, int buf_h, int x0, int y0, const uint8_t *bits,
+                 int w, int h, int stride, uint8_t color) {
+    for (int y = 0; y < h; y++) {
+        int py = y0 + y;
+        if (py < 0 || py >= buf_h) {
+            continue;
+        }
+        for (int x = 0; x < w; x++) {
+            int px = x0 + x;
+            if (px < 0 || px >= stride_px) {
+                continue;
+            }
+            if ((bits[y * stride + (x >> 3)] >> (7 - (x & 7))) & 1) {
+                buf[py * stride_px + px] = color;
             }
         }
     }
 }
 
-static void draw_text(lv_layer_t *layer, int x, int y, int w, const char *text, bool white,
-                      const lv_font_t *font, lv_text_align_t align) {
-    lv_draw_label_dsc_t dsc;
-    lv_draw_label_dsc_init(&dsc);
-    dsc.color = white ? lv_color_white() : lv_color_black();
-    dsc.font = font;
-    dsc.align = align;
-    dsc.text = text;
 
-    lv_area_t area = {.x1 = x, .y1 = y, .x2 = x + w - 1, .y2 = y + font->line_height};
-    lv_draw_label(layer, &dsc, &area);
+#define TOP_H 20
+#define BTN_X 3
+#define BTN_W 62
+#define BTN_H 22
+#define BTN_GAP 4
+#define BTN_TOP 26
+
+static bool have_battery;
+static uint8_t battery_level;
+static uint8_t indicators;
+static bool ready;
+
+static lv_obj_t *src_canvas;
+static lv_obj_t *dst_canvas;
+
+static uint8_t src_buf[PORT_W * PORT_H];
+static uint8_t dst_buf[PANEL_W * PANEL_H];
+
+static void draw_buttons(lv_layer_t *layer) {
+    const uint8_t bits[4] = {IND_CAPS, IND_NUM, IND_SCROLL, IND_COMPOSE};
+
+    for (int i = 0; i < 4; i++) {
+        int y = BTN_TOP + i * (BTN_H + BTN_GAP);
+        bool on = indicators & bits[i];
+        draw_rect(layer, BTN_X, y, BTN_W, BTN_H, on, BUTTON_RADIUS);
+    }
 }
 
-/* 顶部：电量条 + 蓝牙图标（位图取自 nice-view-elemental，12x17 1bpp） */
-static void draw_top(lv_layer_t *layer) {
-    const int bx = 4;
-    const int by = 3;
-
-    draw_rect(layer, bx, by, 29, 12, false, 1);          /* 电池外壳 */
-    draw_rect(layer, bx + 29, by + 3, 3, 6, true, 0);    /* 电极 */
-
+/* 文字/图标都是位图，在 layer 结束后统一 blit */
+static void compose(uint8_t *buf) {
+    /* 顶部：电量 */
+    int bx = 5, by = 4;
+    for (int x = 0; x < 24; x++) {
+        buf[(by) * PORT_W + bx + x] = 0;
+        buf[(by + 10) * PORT_W + bx + x] = 0;
+    }
+    for (int y = 0; y < 11; y++) {
+        buf[(by + y) * PORT_W + bx] = 0;
+        buf[(by + y) * PORT_W + bx + 23] = 0;
+    }
+    /* 电极 */
+    for (int y = 0; y < 5; y++) {
+        for (int x = 0; x < 2; x++) {
+            buf[(by + 3 + y) * PORT_W + bx + 24 + x] = 0;
+        }
+    }
+    /* 电量填充 */
     if (have_battery) {
-        int fill = (battery_level * 25) / 100;
-        if (fill > 0) {
-            draw_rect(layer, bx + 2, by + 2, fill, 8, true, 0);
+        int fill = (battery_level * 20) / 100;
+        for (int y = 0; y < 7; y++) {
+            for (int x = 0; x < fill; x++) {
+                buf[(by + 2 + y) * PORT_W + bx + 2 + x] = 0;
+            }
         }
     }
 
-    /* 蓝牙图标：按横向游程画矩形，逐个像素不会产生太多绘制对象 */
-    const int ix = 52;
-    const int iy = 1;
-    for (int i = 0; i < (int)(sizeof(bt_runs) / sizeof(bt_runs[0])); i++) {
-        draw_rect(layer, ix + bt_runs[i][1], iy + bt_runs[i][0], bt_runs[i][2], 1, true, 0);
-    }
-}
+    /* 蓝牙图标 */
+    blit(buf, PORT_W, PORT_H, 52, 1, bt_bits, BT_W, BT_H, BT_STRIDE, 0);
 
-/* 中间：4 个圆角长方形按钮 */
-static void draw_buttons(lv_layer_t *layer) {
-    static const char *labels[4] = {"CAPS", "NUM", "SCRL", "COMP"};
+    /* 按钮文字（按下时反白） */
     const uint8_t bits[4] = {IND_CAPS, IND_NUM, IND_SCROLL, IND_COMPOSE};
-
-    const int x = 3;
-    const int w = 62;
-    const int h = 24;
-    const int gap = 4;
+    const struct {
+        const uint8_t *bits;
+        int w, h, stride;
+    } labels[4] = {
+        {lbl_caps, LBL_CAPS_W, LBL_CAPS_H, LBL_CAPS_STRIDE},
+        {lbl_num, LBL_NUM_W, LBL_NUM_H, LBL_NUM_STRIDE},
+        {lbl_scrl, LBL_SCRL_W, LBL_SCRL_H, LBL_SCRL_STRIDE},
+        {lbl_comp, LBL_COMP_W, LBL_COMP_H, LBL_COMP_STRIDE},
+    };
 
     for (int i = 0; i < 4; i++) {
-        int y = 22 + i * (h + gap);
+        int y = BTN_TOP + i * (BTN_H + BTN_GAP);
         bool on = indicators & bits[i];
-
-        draw_rect(layer, x, y, w, h, on, BUTTON_RADIUS);
-        draw_text(layer, x, y + 4, w, labels[i], on, &lv_font_montserrat_16,
-                  LV_TEXT_ALIGN_CENTER);
+        int tx = BTN_X + (BTN_W - labels[i].w) / 2;
+        int ty = y + (BTN_H - labels[i].h) / 2;
+        blit(buf, PORT_W, PORT_H, tx, ty, labels[i].bits, labels[i].w, labels[i].h,
+             labels[i].stride, on ? 255 : 0);
     }
+
+    /* 底部 logo，贴下边缘 */
+    blit(buf, PORT_W, PORT_H, (PORT_W - LOGO_W) / 2, PORT_H - LOGO_H, logo_bits, LOGO_W, LOGO_H,
+         LOGO_STRIDE, 0);
 }
 
 static void redraw(void) {
@@ -168,15 +248,12 @@ static void redraw(void) {
     lv_area_t all = {.x1 = 0, .y1 = 0, .x2 = PORT_W - 1, .y2 = PORT_H - 1};
     lv_draw_rect(&layer, &bg, &all);
 
-    draw_top(&layer);
     draw_buttons(&layer);
-
-    /* 底部：键盘名，常显，最小字号单排 */
 
     lv_canvas_finish_layer(src_canvas, &layer);
 
-    uint8_t *canvas_buf = lv_canvas_get_draw_buf(src_canvas)->data;
-    blit_logo(canvas_buf, PORT_W, PORT_H);
+    uint8_t *buf = lv_canvas_get_draw_buf(src_canvas)->data;
+    compose(buf);
 
     const uint8_t *src = lv_canvas_get_draw_buf(src_canvas)->data;
     uint8_t *dst = lv_canvas_get_draw_buf(dst_canvas)->data;
