@@ -2,7 +2,7 @@
  * 右半（外周侧）状态屏。
  *
  * 竖版 68x160 画布 -> 旋转 270° -> 160x68 输出（这块面板转 90° 装）。
- * 布局照左半：顶部电量 + 连接状态；中间 4 个长方形按钮显示锁定键。
+ * 顶部电量 + 连接状态；中间 4 个圆角长方形按钮显示锁定键。
  */
 #include <zephyr/kernel.h>
 #include <lvgl.h>
@@ -22,10 +22,12 @@
 
 #define SCREEN_ROTATION LV_DISPLAY_ROTATION_270
 
+#define BUTTON_RADIUS 8
+
 /* HID LED 报告位 */
-#define IND_NUM    0x01
-#define IND_CAPS   0x02
-#define IND_SCROLL 0x04
+#define IND_NUM     0x01
+#define IND_CAPS    0x02
+#define IND_SCROLL  0x04
 #define IND_COMPOSE 0x08
 
 static uint8_t src_buf[PORT_W * PORT_H];
@@ -39,7 +41,7 @@ static uint8_t battery_level;
 static uint8_t indicators;
 static bool ready;
 
-static void draw_rect(lv_layer_t *layer, int x, int y, int w, int h, bool filled) {
+static void draw_rect(lv_layer_t *layer, int x, int y, int w, int h, bool filled, int radius) {
     lv_draw_rect_dsc_t dsc;
     lv_draw_rect_dsc_init(&dsc);
     dsc.bg_color = lv_color_black();
@@ -47,7 +49,7 @@ static void draw_rect(lv_layer_t *layer, int x, int y, int w, int h, bool filled
     dsc.border_color = lv_color_black();
     dsc.border_width = 1;
     dsc.border_opa = LV_OPA_COVER;
-    dsc.radius = 0;
+    dsc.radius = radius;
 
     lv_area_t area = {.x1 = x, .y1 = y, .x2 = x + w - 1, .y2 = y + h - 1};
     lv_draw_rect(layer, &dsc, &area);
@@ -59,7 +61,7 @@ static void draw_text(lv_layer_t *layer, int x, int y, int w, const char *text, 
     lv_draw_label_dsc_init(&dsc);
     dsc.color = white ? lv_color_white() : lv_color_black();
     dsc.font = font;
-    dsc.align = LV_TEXT_ALIGN_LEFT;
+    dsc.align = LV_TEXT_ALIGN_CENTER;
     dsc.text = text;
 
     lv_area_t area = {.x1 = x, .y1 = y, .x2 = x + w - 1, .y2 = y + 15};
@@ -68,13 +70,12 @@ static void draw_text(lv_layer_t *layer, int x, int y, int w, const char *text, 
 
 /* 顶部：电量图标 + 百分比 + 连接状态 */
 static void draw_top(lv_layer_t *layer) {
-    /* 电池外形 */
-    draw_rect(layer, 3, 3, 30, 12, false);
-    draw_rect(layer, 33, 6, 2, 6, true);
+    draw_rect(layer, 3, 3, 30, 12, false, 2);
+    draw_rect(layer, 33, 6, 2, 6, true, 0);
     if (have_battery) {
         int fill = (battery_level * 26) / 100;
         if (fill > 0) {
-            draw_rect(layer, 5, 5, fill, 8, true);
+            draw_rect(layer, 5, 5, fill, 8, true, 1);
         }
     }
 
@@ -82,11 +83,10 @@ static void draw_top(lv_layer_t *layer) {
     lv_snprintf(pct, sizeof(pct), "%d%%", have_battery ? battery_level : 0);
     draw_text(layer, 38, 2, 26, pct, false, &lv_font_montserrat_12);
 
-    /* 连接状态：已连接画实心方块，未连接画空心 */
-    draw_rect(layer, 58, 4, 7, 7, zmk_split_bt_peripheral_is_connected());
+    draw_rect(layer, 58, 4, 7, 7, zmk_split_bt_peripheral_is_connected(), 2);
 }
 
-/* 中间：4 个长方形按钮 */
+/* 中间：4 个圆角长方形按钮 */
 static void draw_buttons(lv_layer_t *layer) {
     static const char *labels[4] = {"CAPS", "NUM", "SCRL", "COMP"};
     const uint8_t bits[4] = {IND_CAPS, IND_NUM, IND_SCROLL, IND_COMPOSE};
@@ -100,12 +100,8 @@ static void draw_buttons(lv_layer_t *layer) {
         int y = 22 + i * (h + gap);
         bool on = indicators & bits[i];
 
-        if (on) {
-            draw_rect(layer, x, y, w, h, true);
-        } else {
-            draw_rect(layer, x, y, w, h, false);
-        }
-        draw_text(layer, x + 5, y + 5, w - 10, labels[i], on, &lv_font_montserrat_16);
+        draw_rect(layer, x, y, w, h, on, BUTTON_RADIUS);
+        draw_text(layer, x, y + 5, w, labels[i], on, &lv_font_montserrat_16);
     }
 }
 
@@ -116,23 +112,18 @@ static void redraw(void) {
 
     lv_layer_t layer;
     lv_canvas_init_layer(src_canvas, &layer);
-    draw_rect(&layer, 0, 0, PORT_W, PORT_H, false); /* 清成全白底 */
-    lv_canvas_finish_layer(src_canvas, &layer);
 
-    /* 背景刷白 */
-    {
-        lv_draw_rect_dsc_t bg;
-        lv_draw_rect_dsc_init(&bg);
-        bg.bg_color = lv_color_white();
-        bg.bg_opa = LV_OPA_COVER;
-        lv_layer_t l2;
-        lv_canvas_init_layer(src_canvas, &l2);
-        lv_area_t all = {.x1 = 0, .y1 = 0, .x2 = PORT_W - 1, .y2 = PORT_H - 1};
-        lv_draw_rect(&l2, &bg, &all);
-        draw_top(&l2);
-        draw_buttons(&l2);
-        lv_canvas_finish_layer(src_canvas, &l2);
-    }
+    lv_draw_rect_dsc_t bg;
+    lv_draw_rect_dsc_init(&bg);
+    bg.bg_color = lv_color_white();
+    bg.bg_opa = LV_OPA_COVER;
+    lv_area_t all = {.x1 = 0, .y1 = 0, .x2 = PORT_W - 1, .y2 = PORT_H - 1};
+    lv_draw_rect(&layer, &bg, &all);
+
+    draw_top(&layer);
+    draw_buttons(&layer);
+
+    lv_canvas_finish_layer(src_canvas, &layer);
 
     const uint8_t *src = lv_canvas_get_draw_buf(src_canvas)->data;
     uint8_t *dst = lv_canvas_get_draw_buf(dst_canvas)->data;
