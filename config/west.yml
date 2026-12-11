@@ -1,5 +1,7 @@
 manifest:
   remotes:
+    - name: yangxing844
+      url-base: https://github.com/yangxing844
     - name: cormoran
       url-base: https://github.com/cormoran
     - name: sekigon-gonnoc
@@ -38,6 +40,11 @@ manifest:
           - openthread
           - edtt
           - trusted-firmware-m
+
+    # 屏幕：JDI LPM009M360A 驱动（lpm_view shield 需要）
+    - name: zmk-lpm009m360a-driver
+      remote: yangxing844
+      revision: master
 
     # =====================================================================
     # 本键盘自己的第三方驱动（PAW3222 轨迹球）。这个仓库不是 ZMK 官方模块，
