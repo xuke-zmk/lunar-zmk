@@ -53,6 +53,14 @@ static void draw_rect(lv_layer_t *layer, int x, int y, int w, int h, bool filled
     lv_draw_rect(layer, &dsc, &area);
 }
 
+static const uint8_t bt_runs[][3] = {
+    {0, 4, 4}, {1, 2, 8}, {2, 1, 10}, {3, 1, 4}, {3, 6, 5}, {4, 0, 5}, {4, 7, 5}, {5, 0, 5},
+    {5, 6, 1}, {5, 8, 4}, {6, 0, 3}, {6, 4, 1}, {6, 6, 2}, {6, 9, 3}, {7, 0, 4}, {7, 6, 1},
+    {7, 8, 4}, {8, 0, 5}, {8, 7, 5}, {9, 0, 4}, {9, 6, 1}, {9, 8, 4}, {10, 0, 3}, {10, 4, 1},
+    {10, 6, 2}, {10, 9, 3}, {11, 0, 5}, {11, 6, 1}, {11, 8, 4}, {12, 0, 5}, {12, 7, 5},
+    {13, 1, 4}, {13, 6, 5}, {14, 1, 10}, {15, 2, 8}, {16, 4, 4},
+};
+
 static void draw_text(lv_layer_t *layer, int x, int y, int w, const char *text, bool white,
                       const lv_font_t *font, lv_text_align_t align) {
     lv_draw_label_dsc_t dsc;
@@ -66,46 +74,12 @@ static void draw_text(lv_layer_t *layer, int x, int y, int w, const char *text, 
     lv_draw_label(layer, &dsc, &area);
 }
 
-/* 把一段直线用 2x2 的点画出来（Bresenham） */
-static void draw_seg(lv_layer_t *layer, int x0, int y0, int x1, int y1) {
-    int dx = abs(x1 - x0);
-    int sx = x0 < x1 ? 1 : -1;
-    int dy = -abs(y1 - y0);
-    int sy = y0 < y1 ? 1 : -1;
-    int err = dx + dy;
-
-    for (;;) {
-        draw_rect(layer, x0, y0, 2, 2, true, 0);
-        if (x0 == x1 && y0 == y1) {
-            break;
-        }
-        int e2 = 2 * err;
-        if (e2 >= dy) {
-            err += dy;
-            x0 += sx;
-        }
-        if (e2 <= dx) {
-            err += dx;
-            y0 += sy;
-        }
-    }
-}
-
-/* 蓝牙符文 ⌁ */
-static void draw_bt(lv_layer_t *layer, int cx, int cy) {
-    draw_seg(layer, cx, cy - 5, cx, cy + 5);          /* 竖干 */
-    draw_seg(layer, cx, cy - 5, cx + 4, cy - 2);      /* 右上 */
-    draw_seg(layer, cx + 4, cy - 2, cx, cy + 1);      /* 回到中线 */
-    draw_seg(layer, cx, cy + 5, cx + 4, cy + 2);      /* 右下 */
-    draw_seg(layer, cx + 4, cy + 2, cx, cy - 1);      /* 回到中线 */
-}
-
-/* 顶部：电量条（29x12 外壳 + 3x6 电极）+ 蓝牙图标 */
+/* 顶部：电量条 + 蓝牙图标（位图取自 nice-view-elemental，12x17 1bpp） */
 static void draw_top(lv_layer_t *layer) {
     const int bx = 4;
     const int by = 3;
 
-    draw_rect(layer, bx, by, 29, 12, false, 1);          /* 外壳 */
+    draw_rect(layer, bx, by, 29, 12, false, 1);          /* 电池外壳 */
     draw_rect(layer, bx + 29, by + 3, 3, 6, true, 0);    /* 电极 */
 
     if (have_battery) {
@@ -115,7 +89,12 @@ static void draw_top(lv_layer_t *layer) {
         }
     }
 
-    draw_bt(layer, 58, 9);
+    /* 蓝牙图标：按横向游程画矩形，逐个像素不会产生太多绘制对象 */
+    const int ix = 52;
+    const int iy = 1;
+    for (int i = 0; i < (int)(sizeof(bt_runs) / sizeof(bt_runs[0])); i++) {
+        draw_rect(layer, ix + bt_runs[i][1], iy + bt_runs[i][0], bt_runs[i][2], 1, true, 0);
+    }
 }
 
 /* 中间：4 个圆角长方形按钮 */
