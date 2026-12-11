@@ -1,13 +1,9 @@
-# This file generates the GitHub Actions matrix
-#
-# 屏幕：官方 nice_view（cormoran fork 里已经按 160x68 的 LS011B7DH03 配好：
-# width/height + serial-vcom-inversion），不需要任何 DT 覆盖。
 include:
   - board: nice_nano//zmk
     shield: paw_left nice_view
     snippet: studio-rpc-usb-uart nrf52840-nosd
     artifact-name: paw_left
   - board: nice_nano//zmk
-    shield: paw_right nice_view
+    shield: paw_right paw_screen
     snippet: nrf52840-nosd
     artifact-name: paw_right

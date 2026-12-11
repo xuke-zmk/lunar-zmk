@@ -1,0 +1,2 @@
+config SHIELD_PAW_SCREEN
+    def_bool $(shields_list_contains,paw_screen)
