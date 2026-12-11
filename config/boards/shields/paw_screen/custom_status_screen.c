@@ -62,30 +62,40 @@ static const uint8_t bt_runs[][3] = {
 };
 
 
-/* Aurebesh 位图（LUNAR / DUST），来自 silvinor/font-aurebesh (OFL-1.1) */
+/* Aurebesh logo（silvinor/font-aurebesh, OFL-1.1），直接写画布缓冲区 */
 #define LOGO_W 55
 #define LOGO_H 19
+#define LOGO_STRIDE 7
 
-static const uint8_t logo_runs[][3] = {
-    {0, 5, 2}, {0, 8, 2}, {0, 13, 5}, {0, 20, 2}, {0, 25, 2}, {0, 32, 2}, {0, 41, 3}, {0, 46, 8},
-    {1, 5, 2}, {1, 8, 2}, {1, 13, 5}, {1, 20, 2}, {1, 24, 3}, {1, 32, 2}, {1, 39, 4}, {1, 46, 8},
-    {2, 5, 2}, {2, 8, 2}, {2, 12, 1}, {2, 16, 2}, {2, 20, 1}, {2, 24, 4}, {2, 32, 9}, {2, 51, 2},
-    {3, 5, 2}, {3, 8, 2}, {3, 11, 1}, {3, 16, 2}, {3, 19, 2}, {3, 23, 2}, {3, 26, 2}, {3, 32, 7},
-    {3, 50, 2}, {4, 5, 2}, {4, 8, 2}, {4, 16, 2}, {4, 19, 2}, {4, 23, 2}, {4, 27, 2}, {4, 49, 3},
-    {5, 0, 3}, {5, 5, 2}, {5, 8, 2}, {5, 16, 2}, {5, 19, 2}, {5, 22, 2}, {5, 27, 2}, {5, 32, 7},
-    {5, 49, 2}, {6, 1, 3}, {6, 5, 2}, {6, 8, 2}, {6, 16, 2}, {6, 20, 1}, {6, 22, 2}, {6, 28, 2},
-    {6, 32, 9}, {6, 48, 2}, {7, 2, 5}, {7, 8, 10}, {7, 20, 3}, {7, 28, 2}, {7, 32, 2}, {7, 39, 4},
-    {7, 47, 2}, {8, 4, 3}, {8, 8, 10}, {8, 21, 2}, {8, 29, 1}, {8, 32, 2}, {8, 41, 3}, {8, 46, 3},
-    {10, 5, 8}, {10, 15, 2}, {10, 20, 5}, {10, 27, 3}, {10, 36, 2}, {10, 44, 2}, {11, 5, 8},
-    {11, 15, 2}, {11, 20, 5}, {11, 28, 3}, {11, 36, 2}, {11, 44, 2}, {12, 10, 2}, {12, 15, 2},
-    {12, 19, 1}, {12, 23, 2}, {12, 29, 3}, {12, 36, 2}, {12, 44, 2}, {13, 9, 2}, {13, 15, 2},
-    {13, 18, 1}, {13, 23, 2}, {13, 30, 3}, {13, 36, 2}, {13, 44, 2}, {14, 6, 5}, {14, 15, 2},
-    {14, 23, 2}, {14, 31, 3}, {14, 36, 2}, {14, 39, 2}, {14, 44, 2}, {14, 48, 2}, {15, 5, 5},
-    {15, 15, 2}, {15, 23, 2}, {15, 27, 1}, {15, 32, 3}, {15, 36, 2}, {15, 40, 2}, {15, 44, 2},
-    {15, 48, 2}, {16, 7, 2}, {16, 15, 2}, {16, 23, 2}, {16, 26, 4}, {16, 33, 5}, {16, 41, 2},
-    {16, 44, 2}, {16, 47, 2}, {17, 6, 2}, {17, 15, 10}, {17, 28, 4}, {17, 34, 4}, {17, 41, 7},
-    {18, 5, 3}, {18, 15, 10}, {18, 30, 2}, {18, 35, 3}, {18, 42, 5},
+static const uint8_t logo_bits[] = {
+    0x06, 0xc7, 0xcc, 0x60, 0xc0, 0x73, 0xfc, 0x06, 0xc7, 0xcc, 0xe0, 0xc1,
+    0xe3, 0xfc, 0x06, 0xc8, 0xc8, 0xf0, 0xff, 0x80, 0x18, 0x06, 0xd0, 0xd9,
+    0xb0, 0xfe, 0x00, 0x30, 0x06, 0xc0, 0xd9, 0x98, 0x00, 0x00, 0x70, 0xe6,
+    0xc0, 0xdb, 0x18, 0xfe, 0x00, 0x60, 0x76, 0xc0, 0xcb, 0x0c, 0xff, 0x80,
+    0xc0, 0x3e, 0xff, 0xce, 0x0c, 0xc1, 0xe1, 0x80, 0x0e, 0xff, 0xc6, 0x04,
+    0xc0, 0x73, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0xf9,
+    0x8f, 0x9c, 0x0c, 0x0c, 0x00, 0x07, 0xf9, 0x8f, 0x8e, 0x0c, 0x0c, 0x00,
+    0x00, 0x31, 0x91, 0x87, 0x0c, 0x0c, 0x00, 0x00, 0x61, 0xa1, 0x83, 0x8c,
+    0x0c, 0x00, 0x03, 0xe1, 0x81, 0x81, 0xcd, 0x8c, 0xc0, 0x07, 0xc1, 0x81,
+    0x90, 0xec, 0xcc, 0xc0, 0x01, 0x81, 0x81, 0xbc, 0x7c, 0x6d, 0x80, 0x03,
+    0x01, 0xff, 0x8f, 0x3c, 0x7f, 0x00, 0x07, 0x01, 0xff, 0x83, 0x1c, 0x3e,
+    0x00,
 };
+
+/* 把 logo 直接写进画布缓冲区（L8：0=黑 255=白），不产生绘制对象 */
+static void blit_logo(uint8_t *buf, int stride_px, int buf_h) {
+    const int lx = (stride_px - LOGO_W) / 2;
+    const int ly = buf_h - LOGO_H;
+
+    for (int y = 0; y < LOGO_H; y++) {
+        for (int x = 0; x < LOGO_W; x++) {
+            uint8_t bit = (logo_bits[y * LOGO_STRIDE + (x >> 3)] >> (7 - (x & 7))) & 1;
+            if (bit) {
+                buf[(ly + y) * stride_px + (lx + x)] = 0;
+            }
+        }
+    }
+}
 
 static void draw_text(lv_layer_t *layer, int x, int y, int w, const char *text, bool white,
                       const lv_font_t *font, lv_text_align_t align) {
@@ -162,15 +172,11 @@ static void redraw(void) {
     draw_buttons(&layer);
 
     /* 底部：键盘名，常显，最小字号单排 */
-    /* 底部 logo：Aurebesh 位图（LUNAR / DUST），贴着屏幕下边缘 */
-    const int lx = (PORT_W - LOGO_W) / 2;
-    const int ly = PORT_H - LOGO_H;
-    for (int i = 0; i < (int)(sizeof(logo_runs) / sizeof(logo_runs[0])); i++) {
-        draw_rect(&layer, lx + logo_runs[i][1], ly + logo_runs[i][0], logo_runs[i][2], 1, true,
-                  0);
-    }
 
     lv_canvas_finish_layer(src_canvas, &layer);
+
+    uint8_t *canvas_buf = lv_canvas_get_draw_buf(src_canvas)->data;
+    blit_logo(canvas_buf, PORT_W, PORT_H);
 
     const uint8_t *src = lv_canvas_get_draw_buf(src_canvas)->data;
     uint8_t *dst = lv_canvas_get_draw_buf(dst_canvas)->data;
