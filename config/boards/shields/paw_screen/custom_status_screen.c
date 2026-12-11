@@ -13,7 +13,6 @@
 #include <zmk/events/battery_state_changed.h>
 #include <zmk/events/hid_indicators_changed.h>
 #include <zmk/hid_indicators.h>
-#include <zmk/split/bluetooth/peripheral.h>
 
 #define PANEL_W 160
 #define PANEL_H 68
@@ -54,30 +53,6 @@ static void draw_rect(lv_layer_t *layer, int x, int y, int w, int h, bool filled
     lv_draw_rect(layer, &dsc, &area);
 }
 
-static void draw_dot(lv_layer_t *layer, int x, int y) { draw_rect(layer, x, y, 2, 2, true, 0); }
-
-static const int8_t wifi_pts[][2] = {
-    {-4, -1}, {4, -1}, {-6, -2}, {-3, -2}, {3, -2}, {6, -2}, {-8, -3}, {-5, -3},
-    {-3, -3}, {-2, -3}, {2, -3}, {3, -3}, {5, -3}, {8, -3}, {-5, -4}, {-1, -4}, {0, -4},
-    {1, -4}, {5, -4}, {-8, -5}, {-4, -5}, {-3, -5}, {3, -5}, {4, -5}, {8, -5}, {-7, -6},
-    {-2, -6}, {-1, -6}, {0, -6}, {1, -6}, {2, -6}, {7, -6}, {-6, -7}, {6, -7}, {-5, -8},
-    {-3, -8}, {3, -8}, {5, -8}, {-2, -9}, {0, -9}, {2, -9},
-};
-
-static void draw_arc(lv_layer_t *layer, int cx, int cy, int r, int start, int end, int width) {
-    lv_draw_arc_dsc_t dsc;
-    lv_draw_arc_dsc_init(&dsc);
-    dsc.color = lv_color_black();
-    dsc.opa = LV_OPA_COVER;
-    dsc.width = width;
-    dsc.radius = r;
-    dsc.center.x = cx;
-    dsc.center.y = cy;
-    dsc.start_angle = start;
-    dsc.end_angle = end;
-    lv_draw_arc(layer, &dsc);
-}
-
 static void draw_text(lv_layer_t *layer, int x, int y, int w, const char *text, bool white,
                       const lv_font_t *font, lv_text_align_t align) {
     lv_draw_label_dsc_t dsc;
@@ -91,10 +66,44 @@ static void draw_text(lv_layer_t *layer, int x, int y, int w, const char *text, 
     lv_draw_label(layer, &dsc, &area);
 }
 
-/* 顶部：电量条（按左半的比例：29x12 外壳 + 3x6 电极）+ WiFi 图标 */
+/* 把一段直线用 2x2 的点画出来（Bresenham） */
+static void draw_seg(lv_layer_t *layer, int x0, int y0, int x1, int y1) {
+    int dx = abs(x1 - x0);
+    int sx = x0 < x1 ? 1 : -1;
+    int dy = -abs(y1 - y0);
+    int sy = y0 < y1 ? 1 : -1;
+    int err = dx + dy;
+
+    for (;;) {
+        draw_rect(layer, x0, y0, 2, 2, true, 0);
+        if (x0 == x1 && y0 == y1) {
+            break;
+        }
+        int e2 = 2 * err;
+        if (e2 >= dy) {
+            err += dy;
+            x0 += sx;
+        }
+        if (e2 <= dx) {
+            err += dx;
+            y0 += sy;
+        }
+    }
+}
+
+/* 蓝牙符文 ⌁ */
+static void draw_bt(lv_layer_t *layer, int cx, int cy) {
+    draw_seg(layer, cx, cy - 5, cx, cy + 5);          /* 竖干 */
+    draw_seg(layer, cx, cy - 5, cx + 4, cy - 2);      /* 右上 */
+    draw_seg(layer, cx + 4, cy - 2, cx, cy + 1);      /* 回到中线 */
+    draw_seg(layer, cx, cy + 5, cx + 4, cy + 2);      /* 右下 */
+    draw_seg(layer, cx + 4, cy + 2, cx, cy - 1);      /* 回到中线 */
+}
+
+/* 顶部：电量条（29x12 外壳 + 3x6 电极）+ 蓝牙图标 */
 static void draw_top(lv_layer_t *layer) {
-    const int bx = 4;  /* 电量条左边界 */
-    const int by = 3;  /* 电量条上边界 */
+    const int bx = 4;
+    const int by = 3;
 
     draw_rect(layer, bx, by, 29, 12, false, 1);          /* 外壳 */
     draw_rect(layer, bx + 29, by + 3, 3, 6, true, 0);    /* 电极 */
@@ -106,14 +115,7 @@ static void draw_top(lv_layer_t *layer) {
         }
     }
 
-    /* WiFi 图标：底部圆点 + 三道向上张开的弧（静态点阵，1bpp 下稳定显示） */
-    const int cx = 57;
-    const int cy = 16;
-    draw_rect(layer, cx - 2, cy - 2, 4, 4, true, 2);
-
-    for (int i = 0; i < (int)(sizeof(wifi_pts) / sizeof(wifi_pts[0])); i++) {
-        draw_dot(layer, cx + wifi_pts[i][0], cy + wifi_pts[i][1]);
-    }
+    draw_bt(layer, 58, 9);
 }
 
 /* 中间：4 个圆角长方形按钮 */
