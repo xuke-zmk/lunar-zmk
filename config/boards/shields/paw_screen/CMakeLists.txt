@@ -1,3 +1,5 @@
 if(CONFIG_ZMK_DISPLAY)
+  zephyr_library_include_directories(/include)
+  zephyr_include_directories(/include)
   zephyr_library_sources(custom_status_screen.c)
 endif()
