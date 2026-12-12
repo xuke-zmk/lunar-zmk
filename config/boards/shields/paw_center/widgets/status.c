@@ -191,15 +191,11 @@ static void draw_bottom(lv_obj_t *widget, const struct status_state *state) {
     // Fill background
     lv_canvas_fill_bg(canvas, LVGL_BACKGROUND, LV_OPA_COVER);
 
-    // Draw layer
-    if (state->layer_label == NULL || strlen(state->layer_label) == 0) {
-        char text[10] = {};
-
-        sprintf(text, "LAYER %i", state->layer_index);
-
+    // 层名统一显示为 LAYER<n>（层序号从 1 开始）
+    {
+        char text[12] = {};
+        snprintf(text, sizeof(text), "LAYER%d", (int)state->layer_index + 1);
         canvas_draw_text(canvas, 0, 5, 68, &label_dsc, text);
-    } else {
-        canvas_draw_text(canvas, 0, 5, 68, &label_dsc, state->layer_label);
     }
 
     // Rotate canvas
