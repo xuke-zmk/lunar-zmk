@@ -1,7 +1,3 @@
-LV_FONT_DECLARE(vt323_16);
-LV_FONT_DECLARE(vt323_18);
-LV_FONT_DECLARE(vt323_14);
-LV_FONT_DECLARE(vt323_10);
 /*
  *
  * Copyright (c) 2025 The ZMK Contributors
@@ -29,6 +25,11 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include <zmk/endpoints.h>
 #include <zmk/keymap.h>
 #include <zmk/wpm.h>
+
+LV_FONT_DECLARE(vt323_16);
+LV_FONT_DECLARE(vt323_18);
+LV_FONT_DECLARE(vt323_14);
+LV_FONT_DECLARE(vt323_10);
 
 static sys_slist_t widgets = SYS_SLIST_STATIC_INIT(&widgets);
 
