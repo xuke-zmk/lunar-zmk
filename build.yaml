@@ -1,6 +1,7 @@
+# 左手（中央侧）用自建 paw_center 界面；右手（外周侧）用 paw_screen
 include:
   - board: nice_nano//zmk
-    shield: paw_left nice_view
+    shield: paw_left paw_center
     snippet: studio-rpc-usb-uart nrf52840-nosd
     artifact-name: paw_left
   - board: nice_nano//zmk
