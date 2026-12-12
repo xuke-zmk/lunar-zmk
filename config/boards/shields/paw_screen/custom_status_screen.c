@@ -18,6 +18,7 @@
 #include <zmk/events/hid_indicators_changed.h>
 #include <zmk/hid_indicators.h>
 #include <zmk/split/bluetooth/peripheral.h>
+#include <zmk/events/split_peripheral_status_changed.h>
 
 #define PANEL_W 160
 #define PANEL_H 68
@@ -161,7 +162,6 @@ static bool have_battery;
 static uint8_t battery_level;
 static uint8_t indicators;
 static bool linked;
-static bool got_event;
 static bool ready;
 
 static void draw_rect(lv_layer_t *layer, int x, int y, int w, int h, bool filled, int radius) {
@@ -282,22 +282,11 @@ static void redraw(void) {
     lv_obj_invalidate(dst_canvas);
 }
 
-static void link_timer_cb(lv_timer_t *t) {
-    ARG_UNUSED(t);
-    bool now = zmk_split_bt_peripheral_is_connected() || got_event;
-    if (now != linked) {
-        linked = now;
-        redraw();
-    }
-}
-
 static void paw_battery_cb(const zmk_event_t *eh) {
     struct zmk_battery_state_changed *ev = as_zmk_battery_state_changed(eh);
     if (ev) {
         battery_level = ev->state_of_charge;
         have_battery = true;
-        got_event = true;
-        linked = true;
         redraw();
     }
 }
@@ -309,14 +298,23 @@ static void paw_indicators_cb(const zmk_event_t *eh) {
     struct zmk_hid_indicators_changed *ev = as_zmk_hid_indicators_changed(eh);
     if (ev) {
         indicators = ev->indicators;
-        got_event = true;
-        linked = true;
         redraw();
     }
 }
 
 ZMK_LISTENER(paw_screen_indicators, paw_indicators_cb);
 ZMK_SUBSCRIPTION(paw_screen_indicators, zmk_hid_indicators_changed);
+
+static void paw_link_cb(const zmk_event_t *eh) {
+    struct zmk_split_peripheral_status_changed *ev = as_zmk_split_peripheral_status_changed(eh);
+    if (ev && ev->connected != linked) {
+        linked = ev->connected;
+        redraw();
+    }
+}
+
+ZMK_LISTENER(paw_screen_link, paw_link_cb);
+ZMK_SUBSCRIPTION(paw_screen_link, zmk_split_peripheral_status_changed);
 
 lv_obj_t *zmk_display_status_screen(void) {
     lv_obj_t *screen = lv_obj_create(NULL);
@@ -334,10 +332,8 @@ lv_obj_t *zmk_display_status_screen(void) {
 
     have_battery = false;
     indicators = 0;
-    got_event = false;
     linked = zmk_split_bt_peripheral_is_connected();
     ready = true;
-    lv_timer_create(link_timer_cb, 1000, NULL);
     redraw();
 
     return screen;
