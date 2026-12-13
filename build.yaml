@@ -1,7 +1,8 @@
-# 左手（中央侧）用自建 paw_center 界面；右手（外周侧）用 paw_screen
+# 左手：官方 nice_view（层名已在 keymap 里改成 LAYER1..9）
+# 右手：自建 paw_screen（四框 + VT323 底部名 + 蓝牙两态）
 include:
   - board: nice_nano//zmk
-    shield: paw_left paw_center
+    shield: paw_left nice_view
     snippet: studio-rpc-usb-uart nrf52840-nosd
     artifact-name: paw_left
   - board: nice_nano//zmk
