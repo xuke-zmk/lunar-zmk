@@ -6,6 +6,14 @@ manifest:
       url-base: https://github.com/sekigon-gonnoc
 
   projects:
+    # 运行时踢踏舞（tapdance）—— DYA Studio 的"踢踏舞列表"
+    - name: zmk-feature-runtime-tapdance
+      remote: cormoran
+      revision: main
+    # 旋钮：运行时配置（DYA Studio 的"旋转编码器配置"需要这个模块）
+    - name: zmk-behavior-runtime-sensor-rotate
+      remote: cormoran
+      revision: main
     # =====================================================================
     # DYA Studio 基线：ZMK / Zephyr 换成 cormoran 的 fork
     # https://studio.dya.cormoran.works/developer-guide/level-2

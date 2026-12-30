@@ -1,0 +1,6 @@
+file_format: "1"
+id: paw_screen
+name: paw_screen
+type: shield
+features:
+  - display
