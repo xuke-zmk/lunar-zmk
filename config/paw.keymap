@@ -7,6 +7,19 @@
 #include <behaviors.dtsi>
 #include <dt-bindings/zmk/bt.h>
 #include <dt-bindings/zmk/keys.h>
+#include <dt-bindings/zmk/pointing.h>
+
+
+/* 左旋钮 → 鼠标滚轮：sensor-rotate-var，两个方向都调用 &msc */
+/ {
+    behaviors {
+        enc_msc: enc_msc {
+            compatible = "zmk,behavior-sensor-rotate-var";
+            #sensor-binding-cells = <2>;
+            bindings = <&msc>, <&msc>;
+        };
+    };
+};
 
 / {
     keymap {
@@ -29,7 +42,7 @@
             >;
 
             sensor-bindings =
-                <&inc_dec_kp C_VOL_UP C_VOL_DN>,
+                <&enc_msc SCRL_DOWN SCRL_UP>,
                 <&inc_dec_kp C_VOL_UP C_VOL_DN>;
         };
 
