@@ -54,3 +54,59 @@ keys  //                     w   h    x    y     rot    rx    ry
             ;
 			};
 };
+
+/* ===========================================================================
+ * DYA Studio: 在 Studio 的键盘图上画出非按键部件（Physical Layout 扩展）
+ * 文档: https://studio.dya.cormoran.works/developer-guide/modules/keymap
+ *       https://github.com/cormoran/zmk-feature-module-physical-layout
+ *
+ * 坐标单位与上面的 &key_physical_attrs 一致（一个键 = 100）。
+ * 这些纯属 UI，位置画偏了直接改 x / y 即可，不影响固件行为。
+ * ===========================================================================
+ */
+/ {
+    /* 左半（中央侧）自己的轨迹球：挂 mouse processor */
+    trackball_layout_left: trackball_layout_left {
+        compatible = "cormoran,physical-layout-trackball";
+        display-name = "Trackball (L)";
+        size = <150>;
+        x = <160>;
+        y = <430>;
+        linked-device-identifiers = "mouse";
+        linked-subsystems = "cormoran_rip";
+    };
+
+    /* 右半的轨迹球：事件经 split 到中央侧，由 pmw_listener 上的 tsplit 处理 */
+    trackball_layout_right: trackball_layout_right {
+        compatible = "cormoran,physical-layout-trackball";
+        display-name = "Trackball (R)";
+        size = <150>;
+        x = <1290>;
+        y = <430>;
+        linked-device-identifiers = "tsplit";
+        linked-subsystems = "cormoran_rip";
+    };
+
+    /* 旋钮：数组顺序必须和 ZMK 的 encoder 索引一致。
+     * paw.dtsi 里 sensors = <&left_encoder &right_encoder>，
+     * 所以 0 = 左旋钮，1 = 右旋钮。 */
+    encoders_layout: encoders_layout {
+        compatible = "cormoran,physical-layout-rotary-encoders";
+        display-name = "Rotary Encoders";
+        encoders = <&encoder_layout_left &encoder_layout_right>;
+    };
+
+    encoder_layout_left: encoder_layout_left {
+        compatible = "cormoran,physical-layout-rotary-encoder";
+        size = <110>;
+        x = <380>;
+        y = <450>;
+    };
+
+    encoder_layout_right: encoder_layout_right {
+        compatible = "cormoran,physical-layout-rotary-encoder";
+        size = <110>;
+        x = <1110>;
+        y = <450>;
+    };
+};

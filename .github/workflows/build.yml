@@ -5,7 +5,12 @@ on:
     paths:
       - config/**
       - build.yaml
+      - .github/workflows/build.yml
 
 jobs:
   build:
-    uses: zmkfirmware/zmk/.github/workflows/build-user-config.yml@main
+    # 相对原来的 zmkfirmware/zmk@main，这里只改了一处：指到 cormoran 的 DYA fork。
+    # 这个 reusable workflow 本身是通用的（west init -l config / west update / west build），
+    # 决定用哪个 ZMK 的是 config/west.yml；但工作流也必须跟着指到同一个 fork，
+    # 否则容器里的 west / Zephyr 版本和 fork 期望的不一致。
+    uses: cormoran/zmk/.github/workflows/build-user-config.yml@main+dya

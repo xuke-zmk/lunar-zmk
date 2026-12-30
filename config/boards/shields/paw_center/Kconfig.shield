@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: MIT
+
+config SHIELD_PAW_CENTER
+    def_bool $(shields_list_contains,paw_center)

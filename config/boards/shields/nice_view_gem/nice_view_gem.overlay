@@ -4,14 +4,19 @@
  * SPDX-License-Identifier: MIT
  */
 
+/* 实际面板：160 x 68 的 Sharp 记忆液晶（不是 nice!view 的 144x168）。
+ * 宽度不一致时驱动会拒绝整帧（desc->width != LS0XX_PANEL_WIDTH），
+ * 屏上只会留出厂状态的竖条纹。
+ * 另外这块屏没有接 EXTCOMIN，必须让驱动在命令字节里翻转 VCOM。 */
 &nice_view_spi {
     status = "okay";
     nice_view: ls0xx@0 {
         compatible = "sharp,ls0xx";
         spi-max-frequency = <1000000>;
         reg = <0>;
-        width = <144>;
-        height = <168>;
+        width = <160>;
+        height = <68>;
+        serial-vcom-inversion;
     };
 };
 
